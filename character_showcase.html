@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualização de Personagens e Inimigos - Sorcer's End</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #0c0a18;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        #game-container {
+            position: relative;
+            width: 1280px; /* Largura do jogo */
+            height: 720px; /* Altura do jogo */
+            overflow: hidden;
+            /* Removemos o scale para ver em tamanho real */
+            /* transform: scale(0.8); */
+            border: 1px solid #555;
+            background-color: #0c0a18;
+        }
+
+        .background-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-repeat: repeat-x;
+            background-position: bottom left;
+            background-size: auto 100%;
+            image-rendering: pixelated;
+        }
+
+        /* Camadas de Fundo */
+        #bg-layer-0 { background-image: url('./img/Layer_0009_2.png'); z-index: 1; }
+        #bg-layer-1 { background-image: url('./img/Layer_0008_3.png'); z-index: 2; }
+        #bg-layer-2 { background-image: url('./img/Layer_0007_Lights.png'); z-index: 3; }
+        #bg-layer-3 { background-image: url('./img/Layer_0006_4.png'); z-index: 4; }
+        #bg-layer-4 { background-image: url('./img/Layer_0005_5.png'); z-index: 5; }
+        #bg-layer-5 { background-image: url('./img/Layer_0004_Lights.png'); z-index: 6; }
+        #bg-layer-6 { background-image: url('./img/Layer_0003_6.png'); z-index: 7; }
+        #bg-layer-7 { background-image: url('./img/Layer_0002_7.png'); z-index: 8; }
+        #bg-layer-8 { background-image: url('./img/Layer_0001_8.png'); z-index: 9; }
+        #bg-layer-9 { background-image: url('./img/Layer_0000_9.png'); z-index: 10; }
+
+        .character-wrapper {
+            position: absolute;
+            bottom: 70px; /* Altura do chão */
+            z-index: 11;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transform: translateX(-50%); /* Centraliza o wrapper */
+        }
+
+        .character-name {
+            font-family: 'Cinzel Decorative', serif;
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+            text-shadow: 1px 1px 3px black;
+            margin-bottom: 10px;
+            white-space: nowrap;
+        }
+
+        .character-sprite {
+            background-repeat: no-repeat;
+            image-rendering: pixelated;
+            transform-origin: bottom center;
+        }
+
+        /* --- PERSONAGENS JOGÁVEIS --- */
+
+        /* Azrael */
+        #azrael-wrapper { left: 15%; }
+        #azrael {
+            background-image: url('./img/azrael/Idle_corrigido.png');
+            width: 128px; height: 128px; background-position: 0 0;
+            transform: scale(1.5);
+        }
+
+        /* Camica */
+        #camica-wrapper { left: 30%; }
+        #camica {
+            background-image: url('./img/CAMICA/Idle.png');
+            width: 128px; height: 128px; background-position: 0 0;
+            transform: scale(1.5);
+        }
+
+        /* Zek */
+        #zek-wrapper { left: 45%; }
+        #zek {
+            background-image: url('./img/drazek/ZECK_IDLE.png');
+            width: 128px; height: 128px; background-position: 0 0;
+            transform: scale(1.5);
+        }
+
+        /* --- INIMIGOS --- */
+
+        /* Vexian */
+        #vexian-wrapper { left: 60%; }
+        #vexian {
+            background-image: url('./img/Vexian/Idle.png');
+            /* spriteSheet.width / maxFrame -> Precisa calcular ou inspecionar a imagem */
+            /* Assumindo 1024 / 8 = 128 */
+            width: 128px;
+            /* spriteSheet.height */
+            height: 128px; /* Ajuste se a altura real for diferente */
+            background-position: 0 0;
+            transform: scale(1.5);
+        }
+         /* Ajuste fino da posição vertical do Vexian por causa do visualYOffset */
+         #vexian-wrapper { bottom: calc(70px - 143px * 1.5 + 110px * 1.5); } /* chão - visualYOffset*scale + height*scale */
+
+
+        /* Bat */
+        /* Ajuste para voar um pouco */
+        #bat-wrapper { left: 75%; bottom: 250px; }
+        #bat {
+            background-image: url('./img/bat/flyingbat.png');
+            width: 81px; /* frameWidth de bat.js */
+            height: 71px; /* frameHeight de bat.js */
+            background-position: 0 0;
+            transform: scale(1.5);
+        }
+
+        /* Ghost */
+        #ghost-wrapper { left: 85%; }
+        #ghost {
+            background-image: url('./img/ghost/MiniGhost_Idle.png');
+            /* spriteSheet.width / maxFrame -> Precisa calcular ou inspecionar */
+            /* Assumindo 450 / 9 = 50 */
+            width: 50px;
+            height: 50px; /* Altura da imagem */
+            background-position: 0 0;
+            transform: scale(1.8);
+        }
+
+        /* Errante */
+        #errante-wrapper { left: 95%; }
+        #errante {
+            background-image: url('./img/errante/idle.png');
+            width: 64.67px; /* frameW de errante.js */
+            height: 50px;   /* frameH de errante.js */
+            background-position: 0 0;
+            transform: scale(2.5);
+        }
+         /* Ajuste fino da posição vertical do Errante por causa do visualYOffset */
+         #errante-wrapper { bottom: calc(70px - 35px * 2.5 + 70px * 2.5); } /* chão - visualYOffset*scale + height*scale */
+
+
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="bg-layer-0" class="background-layer"></div>
+        <div id="bg-layer-1" class="background-layer"></div>
+        <div id="bg-layer-2" class="background-layer"></div>
+        <div id="bg-layer-3" class="background-layer"></div>
+        <div id="bg-layer-4" class="background-layer"></div>
+        <div id="bg-layer-5" class="background-layer"></div>
+        <div id="bg-layer-6" class="background-layer"></div>
+        <div id="bg-layer-7" class="background-layer"></div>
+        <div id="bg-layer-8" class="background-layer"></div>
+        <div id="bg-layer-9" class="background-layer"></div>
+
+        <div id="azrael-wrapper" class="character-wrapper">
+            <div class="character-name">Azrael</div>
+            <div id="azrael" class="character-sprite"></div>
+        </div>
+        <div id="camica-wrapper" class="character-wrapper">
+            <div class="character-name">Camica</div>
+            <div id="camica" class="character-sprite"></div>
+        </div>
+        <div id="zek-wrapper" class="character-wrapper">
+            <div class="character-name">Zek</div>
+            <div id="zek" class="character-sprite"></div>
+        </div>
+
+        <div id="vexian-wrapper" class="character-wrapper">
+            <div class="character-name">Vexian</div>
+            <div id="vexian" class="character-sprite"></div>
+        </div>
+        <div id="bat-wrapper" class="character-wrapper">
+             <div class="character-name">Bat</div>
+            <div id="bat" class="character-sprite"></div>
+        </div>
+         <div id="ghost-wrapper" class="character-wrapper">
+             <div class="character-name">Ghost</div>
+            <div id="ghost" class="character-sprite"></div>
+        </div>
+        <div id="errante-wrapper" class="character-wrapper">
+            <div class="character-name">Errante</div>
+            <div id="errante" class="character-sprite"></div>
+        </div>
+
+    </div>
+</body>
+</html>

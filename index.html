@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-R">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sorcer's End</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Creepster&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <canvas id="background-canvas"></canvas>
+    <canvas id="cursor-canvas"></canvas>
+    <canvas id="game-canvas"></canvas>
+    <audio id="menu-music" src="audio/menu.wav" loop preload="auto"></audio>
+
+    <div id="macabre-overlay" class="overlay hidden">
+        <h1 id="macabre-text"></h1>
+    </div>
+
+    <div id="tunnel-vision-overlay" class="overlay hidden"></div>
+    <div id="glacial-era-overlay" class="overlay hidden"></div>
+
+    <div id="start-prompt-overlay" class="screen visible">
+        <div id="start-prompt-text">CLIQUE PARA INICIAR</div>
+    </div>
+
+    <div id="intro-overlay" class="screen">
+        <div id="intro-title" class="intro-text"></div>
+        <div id="intro-subtitle" class="intro-text"></div>
+    </div>
+
+    <div id="main-menu-screen" class="screen">
+        <div id="menu-content">
+            <div id="title-container">
+                <h1 id="game-title-runic-intro"></h1>
+                <h1 id="game-title">Sorcer's End</h1>
+            </div>
+
+            <div id="options-container">
+                <div class="menu-option" data-action="start">INICIAR</div>
+                <div class="menu-option" data-action="multiplayer">MULTIPLAYER</div>
+                <div class="menu-option" data-action="sanctuary">SANTUÁRIO</div>
+                <div class="menu-option" data-action="grimorio">GRIMÓRIO</div>
+                <div class="menu-option" data-action="options">OPÇÕES</div>
+            </div>
+
+            <div id="game-modes-container" class="hidden">
+                <div class="menu-option" data-action="campaign">CAMPANHA</div>
+                <div class="menu-option" data-action="continue" disabled>CONTINUAR</div>
+                <div class="menu-option" data-action="arcade">ARCADE</div>
+                <div class="menu-option" data-action="boss_rush">FÚRIA DOS TITÃS</div>
+                <div class="menu-option" data-action="back">VOLTAR</div>
+            </div>
+
+        </div>
+    </div>
+
+    <div id="character-selection-overlay" class="overlay hidden">
+        <div class="selection-container-v2">
+            <div class="character-list-container-v2">
+                <div id="character-list-v2">
+                    </div>
+            </div>
+
+            <div id="character-details-v2" class="character-details-container-v2">
+
+                <div class="details-header">
+                    <img id="portrait-display-v2" src="" alt="Retrato do Personagem">
+                    <div class="name-title-group">
+                        <h2 id="name-display-v2"></h2>
+                        <p id="title-display-v2"></p>
+                    </div>
+                </div>
+
+                <div class="details-section-v2">
+                    <h3>BÓNUS DE CLASSE</h3>
+                    <ul id="bonus-list-v2">
+                        </ul>
+                </div>
+
+            </div>
+        </div>
+        <div id="character-selection-buttons-container">
+            <button id="back-to-menu-btn-v2" class="main-confirm-btn-v2">Voltar</button>
+            <button id="confirm-character-btn-v2" class="main-confirm-btn-v2">Confirmar e Iniciar</button>
+        </div>
+    </div>
+
+    <div id="potion-selection-overlay" class="overlay hidden">
+        <div class="potion-selection-container">
+            <div class="potion-selection-header">
+                <h1>Escolha as suas Poções</h1>
+                <div class="equipped-potions-display">
+                    <div class="potion-slot-display"></div>
+                    <div class="potion-slot-display"></div>
+                    <div class="potion-slot-display"></div>
+                </div>
+            </div>
+            <div id="available-potions-grid" class="slot-grid">
+                </div>
+            <button id="confirm-potions-btn" class="main-confirm-btn-v2">Confirmar Poções</button>
+        </div>
+    </div>
+
+    <div id="narrative-overlay" class="overlay hidden">
+        <div id="narrative-title-container">
+            <h1 id="narrative-title">Sorcer's End</h1>
+        </div>
+        <div id="narrative-text-container">
+        </div>
+    </div>
+
+    <div id="ui-container" style="display: none;">
+        <div id="hud-container">
+            <canvas id="hud-runes-canvas"></canvas>
+            <div id="sigil-hud">
+                <svg class="sigil-svg" viewBox="0 0 380 120">
+                    <defs>
+                        <linearGradient id="fire-azrael" x1="0%" y1="100%" x2="0%" y2="0%"><stop offset="0%" stop-color="#8A2BE2" /> <stop offset="100%" stop-color="#d1a3ff" /></linearGradient>
+                        <linearGradient id="fire-camica" x1="0%" y1="100%" x2="0%" y2="0%"><stop offset="0%" stop-color="#b00c1c" /> <stop offset="100%" stop-color="#ff3c4d" /></linearGradient>
+                        <linearGradient id="fire-zek" x1="0%" y1="100%" x2="0%" y2="0%"><stop offset="0%" stop-color="#00ced1" /> <stop offset="100%" stop-color="#87CEFA" /></linearGradient>
+                        <linearGradient id="health-gradient"><stop offset="0%" stop-color="#b00c1c" /><stop offset="100%" stop-color="#ff3c4d" /></linearGradient>
+                        <linearGradient id="xp-gradient"><stop offset="0%" stop-color="#0b4e82" /><stop offset="100%" stop-color="#60d7ff" /></linearGradient>
+                        <linearGradient id="special-gradient"><stop offset="0%" stop-color="#a1870d" /><stop offset="100%" stop-color="#f39c12" /></linearGradient>
+
+                        <clipPath id="health-clip"><rect x="0" y="0" width="380" height="120" /></clipPath>
+                        <clipPath id="xp-clip"><rect x="0" y="0" width="0" height="120" /></clipPath>
+                        <clipPath id="special-clip"><rect x="0" y="0" width="0" height="120" /></clipPath>
+                    </defs>
+                    <path class="sigil-track" d="M 0,40 C 150,-20 230,140 380,80" />
+                    <path class="sigil-track" d="M 0,80 C 150,140 230,-20 380,40" />
+
+                    <g id="health-bar-visual">
+                        <g clip-path="url(#health-clip)"><path class="sigil-fill" style="--fill-color: url(#health-gradient);" d="M 0,40 C 150,-20 230,140 380,80" /></g>
+                    </g>
+
+                    <g id="special-bar-visual" clip-path="url(#special-clip)">
+                        <path class="sigil-fill" style="--fill-color: url(#special-gradient);" d="M 0,79 L 190,60 L 0,41 Z M 380,79 L 190,60 L 380,41 Z" />
+                    </g>
+
+                    <g clip-path="url(#xp-clip)"><path class="sigil-fill" style="--fill-color: url(#xp-gradient);" d="M 0,80 C 150,140 230,-20 380,40" /></g>
+                </svg>
+                <div id="level-container">
+                    <svg class="fire-icon" viewBox="0 0 24 24">
+                        <path id="fire-icon-path" fill="url(#fire-azrael)" d="M17.6,9.3C17.4,8.8,17,8.3,16.5,8L12,2L7.5,8C7,8.3,6.6,8.8,6.4,9.3C5.7,11.2,6.1,13.3,7.4,14.8C8.8,16.4,11.4,17.4,12,19.3C12.6,17.4,15.2,16.4,16.6,14.8C17.9,13.3,18.3,11.2,17.6,9.3Z" />
+                    </svg>
+                    <span id="level-number">1</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="essence-counter">
+            <img src="img/14.png" alt="Essência">
+            <span id="essence-count">0</span>
+        </div>
+
+        <div id="arcade-score-container" class="hidden">
+            <span id="arcade-score">0</span>
+        </div>
+
+        <div id="dialogue-overlay" class="hidden">
+            <p id="dialogue-speaker"></p>
+            <p id="dialogue-text"></p>
+        </div>
+
+    </div>
+
+
+    <div id="pause-menu-overlay" class="overlay hidden">
+        <h1>Pausado</h1>
+        <button id="resume-game-btn">Retomar</button>
+        <button id="pause-restart-btn">Reiniciar</button>
+        <button id="pause-main-menu-btn">Menu Principal</button>
+    </div>
+
+    <div id="game-over-overlay" class="overlay hidden">
+        <h1>Fim de Jogo</h1>
+        <h2 id="final-score-display" class="hidden"></h2>
+        <button id="game-over-restart-btn">Reiniciar</button>
+        <button id="game-over-main-menu-btn">Menu Principal</button>
+    </div>
+
+    <div id="inventory-overlay" class="overlay hidden">
+        <div class="inventory-container">
+            <div class="inventory-header">
+                <div class="inventory-tabs">
+                    <button id="inv-tab-items" class="inv-tab-btn active">POÇÕES</button>
+                    <button id="inv-tab-attributes" class="inv-tab-btn">HABILIDADES</button>
+                </div>
+                <div id="inv-stability-section">
+                    <h4>Estabilidade Arcana</h4>
+                    <div id="inv-stability-bar-container">
+                        <div id="inv-stability-bar"></div>
+                    </div>
+                    <span id="inv-stability-text">-- / --</span>
+                </div>
+            </div>
+
+            <div class="inventory-content">
+                <div id="inv-items-view" class="inv-view active">
+                    <div class="items-layout-grid">
+                        <div class="items-panel">
+                            <h3 class="panel-title">POÇÕES EQUIPADAS</h3>
+                            <div id="active-items-grid" class="slot-grid"></div>
+                        </div>
+                        <div class="items-panel">
+                            <h3 class="panel-title">POÇÕES DESBLOQUEADAS</h3>
+                            <div id="bag-items-grid" class="slot-grid"></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="inv-attributes-view" class="inv-view">
+                    <div class="inv-panel attributes-panel">
+                        <h3 class="panel-title">HABILIDADES EQUIPADAS</h3>
+                        <div id="active-habilidades-grid" class="slot-grid"></div>
+                    </div>
+                     <div class="inv-panel attributes-panel">
+                        <h3 class="panel-title">HABILIDADES DESBLOQUEADAS</h3>
+                        <div id="bag-habilidades-grid" class="slot-grid"></div>
+                    </div>
+                </div>
+            </div>
+
+            <button id="inventory-close-btn">Fechar (B)</button>
+        </div>
+    </div>
+    <div id="level-complete-overlay" class="overlay hidden">
+        <h1>Nível Concluído!</h1>
+        <button id="next-level-btn">Próximo Nível</button>
+    </div>
+
+    <div id="sanctuary-overlay" class="overlay hidden">
+        <div class="sanctuary-container">
+            <div class="sanctuary-header">
+                <h1 id="sanctuary-title">BIBLIOTECA ARCANA</h1>
+                <div class="header-right-controls">
+                    <div id="sanctuary-essence-display">
+                        <img src="img/14.png" alt="Essência">
+                        <span id="sanctuary-current-souls">0</span>
+                    </div>
+                    <button id="sanctuary-close-btn" class="main-confirm-btn-v2">Voltar</button>
+                </div>
+            </div>
+
+            <div class="sanctuary-tabs">
+                <button id="sanctuary-tab-melhorias" class="sanctuary-tab-btn active" data-view="sanctuary-view-melhorias">Melhorias</button>
+                <button id="sanctuary-tab-habilidades" class="sanctuary-tab-btn" data-view="sanctuary-view-habilidades">Habilidades</button>
+                <button id="sanctuary-tab-pocoes" class="sanctuary-tab-btn" data-view="sanctuary-view-pocoes">Poções</button>
+            </div>
+
+            <div class="sanctuary-content">
+                <div id="sanctuary-view-melhorias" class="sanctuary-view active">
+                    <div class="sanctuary-upgrade-list">
+                        <div id="sanctuary-items-grid">
+                        </div>
+                    </div>
+                    <div class="sanctuary-details">
+                        <div id="sanctuary-item-details">
+                            <h2 id="sanctuary-detail-name">Selecione uma Melhoria</h2>
+                            <p id="sanctuary-detail-desc">Passe o rato sobre uma melhoria para ver os seus detalhes.</p>
+                            <p id="sanctuary-detail-level">Nível: --/--</p>
+                            <div id="sanctuary-purchase-section">
+                                <p id="sanctuary-detail-cost">Custo: ---</p>
+                                <button id="sanctuary-purchase-btn" disabled>Melhorar</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="sanctuary-view-habilidades" class="sanctuary-view">
+                    <div class="sanctuary-grid-list">
+                        <div id="sanctuary-habilidades-grid" class="slot-grid">
+                        </div>
+                    </div>
+                    <div class="sanctuary-details">
+                        <div id="sanctuary-habilidade-details">
+                            <h2 id="sanctuary-habilidade-name">Selecione uma Habilidade</h2>
+                            <p id="sanctuary-habilidade-desc">Passe o rato sobre uma habilidade para ver os seus detalhes.</p>
+                            <p id="sanctuary-habilidade-stability">Custo de Estabilidade: --</p>
+                            <div id="sanctuary-habilidade-purchase-section">
+                                <p id="sanctuary-habilidade-cost">Custo: ---</p>
+                                <button id="sanctuary-habilidade-purchase-btn" disabled>Desbloquear</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="sanctuary-view-pocoes" class="sanctuary-view">
+                     <div class="sanctuary-grid-list">
+                        <div id="sanctuary-pocoes-grid" class="slot-grid">
+                        </div>
+                    </div>
+                    <div class="sanctuary-details">
+                        <div id="sanctuary-pocao-details">
+                            <h2 id="sanctuary-pocao-name">Selecione uma Poção</h2>
+                            <p id="sanctuary-pocao-desc">Passe o rato sobre uma poção para ver os seus detalhes.</p>
+                            <p id="sanctuary-pocao-stability">Custo de Estabilidade: --</p>
+                            <div id="sanctuary-pocao-purchase-section">
+                                <p id="sanctuary-pocao-cost">Custo: ---</p>
+                                <button id="sanctuary-pocao-purchase-btn" disabled>Desbloquear</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="debug-magic-selection-overlay" class="overlay hidden">
+        <h1>Selecionar Magia (Debug)</h1>
+        <div id="debug-magic-grid" class="slot-grid" style="max-width: 600px; margin: 20px auto;">
+            </div>
+        <button id="debug-close-btn">Fechar</button>
+    </div>
+
+    <div id="end-game-overlay" class="overlay screen hidden">
+         <h1 id="end-game-title">Sorcer's End</h1>
+         <h2 id="end-game-subtitle">PARABENS VC CONCLUIU A BETA</h2>
+         <p id="end-game-company">(CATRACA GROUP)</p>
+         <button id="end-game-back-btn" style="margin-top: 40px;">Voltar ao Menu</button>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>

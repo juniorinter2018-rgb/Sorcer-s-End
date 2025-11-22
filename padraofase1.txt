@@ -1,0 +1,708 @@
+// js/entities/vexian.js
+
+import { EntityType, AnimationState, WIDTH, HEIGHT } from '../constants.js';
+import { VexianProjectile, VexianProjectileType } from './effects/VexianProjectile.js';
+import { PhysicsEntity } from './physicsEntity.js';
+import { VexianClone } from './VexianClone.js';
+import { Projectile } from './projectile.js';
+
+class VexianStats {
+    constructor() {
+        this.maxHp = 1500;
+        this.currentHp = 1500;
+        this.damage = 25;
+        this.meleeDamage = 35;
+        this.shatterFragmentDamage = 15;
+        this.moveSpeed = 120;
+        this.dashSpeed = 900;
+        this.dashDuration = 800;
+        this.jumpPower = 600;
+        this.expValue = 2000;
+    }
+}
+
+class VexianShatterOriginProjectile {
+    constructor(x, y, scene, damage, launchAngle, launchedFromGround) {
+        this.type = EntityType.ENEMY_PROJECTILE;
+        this.projectileType = 'shatter_origin';
+        this.x = x;
+        this.y = y;
+        this.scene = scene;
+        this.damage = damage;
+        this.markedForDeletion = false;
+        this.shatterCount = 5;
+        this.launchedFromGround = launchedFromGround;
+
+        const initialSpeed = this.launchedFromGround ? 450 : 350;
+        this.vx = Math.cos(launchAngle) * initialSpeed;
+        this.vy = Math.sin(launchAngle) * initialSpeed;
+        this.gravity = this.launchedFromGround ? 300 : 150;
+        this.duration = 1000;
+        this.lifeTimer = 0;
+        this.animation = { spriteSheet: new Image(), src: 'img/vexian/827.png', maxFrame: 10, frameWidth: 64, frameHeight: 67, fps: 10, loop: true };
+        this.animation.spriteSheet.src = this.animation.src;
+        this.frameX = 0;
+        this.frameTimer = 0;
+        this.spriteSizeW = 40;
+        this.spriteSizeH = 43;
+        this.angle = launchAngle;
+    }
+
+    update(deltaTime, collidables, player) {
+        this.lifeTimer += deltaTime * 1000;
+        this.vy += this.gravity * deltaTime;
+        this.x += this.vx * deltaTime;
+        this.y += this.vy * deltaTime;
+        this.angle = Math.atan2(this.vy, this.vx);
+        this.updateAnimation(deltaTime);
+
+        const checkY = this.scene.camera.y + HEIGHT + 100;
+        if (this.lifeTimer >= this.duration || this.y > checkY) {
+            this.shatter(player);
+            this.markedForDeletion = true;
+        }
+    }
+
+    shatter(player) {
+        if (!player || this.scene.markedForDeletion) return;
+        this.scene.game.audioManager.playSoundEffect('audio/magic_shatter.wav', 0.5);
+        const spawnX = this.x;
+        const spawnY = this.y;
+
+        let baseAngle;
+        let spreadArc;
+        let fragmentBaseSpeed = 300;
+        let fragmentSpeedVariance = 100;
+        let fragmentGravity = 200;
+
+        if (this.launchedFromGround) {
+             const angleToPlayer = Math.atan2(player.y + player.h / 2 - spawnY - 50, player.x + player.w / 2 - spawnX);
+            baseAngle = angleToPlayer;
+            spreadArc = Math.PI / 2.5;
+            fragmentGravity = 150;
+        } else {
+            baseAngle = Math.PI / 2;
+            spreadArc = Math.PI / 1.5;
+            fragmentBaseSpeed = 150;
+            fragmentSpeedVariance = 50;
+            fragmentGravity = 250;
+        }
+
+        const angleIncrement = this.shatterCount > 1 ? spreadArc / (this.shatterCount - 1) : 0;
+        const startAngle = baseAngle - spreadArc / 2;
+
+        for (let i = 0; i < this.shatterCount; i++) {
+            const fragmentAngle = startAngle + i * angleIncrement;
+            const fragmentSpeed = fragmentBaseSpeed + Math.random() * fragmentSpeedVariance;
+            const vx = Math.cos(fragmentAngle) * fragmentSpeed;
+            const vy = Math.sin(fragmentAngle) * fragmentSpeed;
+            const fragment = new VexianProjectile(spawnX, spawnY, fragmentAngle, this.damage);
+            fragment.scene = this.scene;
+            fragment.vx = vx;
+            fragment.vy = vy;
+            fragment.w = 25;
+            fragment.h = 25;
+            fragment.gravity = fragmentGravity;
+            this.scene.addEntity(fragment);
+        }
+    }
+
+     updateAnimation(deltaTime) {
+        const anim = this.animation;
+        this.frameTimer += deltaTime * 1000;
+        if (this.frameTimer > 1000 / anim.fps) {
+            this.frameTimer = 0;
+            if (this.frameX < anim.maxFrame - 1) {
+                this.frameX++;
+            } else {
+                this.frameX = 0;
+            }
+        }
+     }
+
+    draw(ctx) {
+         const anim = this.animation;
+         if (!anim || !anim.spriteSheet.complete || anim.spriteSheet.naturalWidth === 0) return;
+         ctx.save();
+         const frameW = anim.frameWidth;
+         const frameH = anim.frameHeight;
+         ctx.translate(this.x, this.y);
+         ctx.rotate(this.angle + Math.PI / 2);
+         ctx.translate(-this.x, -this.y);
+         ctx.shadowColor = '#8b0000';
+         ctx.shadowBlur = 15;
+         ctx.drawImage( anim.spriteSheet, this.frameX * frameW, 0, frameW, frameH, this.x - this.spriteSizeW / 2, this.y - this.spriteSizeH / 2, this.spriteSizeW, this.spriteSizeH );
+         ctx.restore();
+    }
+}
+
+
+class DashParticle {
+    constructor(x, y, direction) { this.x = x + Math.random() * 20 - 10; this.y = y + Math.random() * 40 - 20; this.size = Math.random() * 5 + 3; this.vx = -direction * (Math.random() * 50 + 20); this.vy = (Math.random() - 0.5) * 50; this.life = 0.5 + Math.random() * 0.5; this.decay = 1.0; const colors = ['#4a0000', '#8b0000', '#ffaaaa']; this.color = colors[Math.floor(Math.random() * colors.length)]; }
+    update(deltaTime) { this.x += this.vx * deltaTime; this.y += this.vy * deltaTime; this.life -= this.decay * deltaTime; }
+    draw(ctx) { ctx.save(); ctx.globalAlpha = Math.max(0, this.life); ctx.fillStyle = this.color; ctx.shadowColor = this.color; ctx.shadowBlur = 5; ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+ }
+
+
+export class Vexian extends PhysicsEntity {
+    constructor(x, y) {
+        const width = 90; const height = 110; super(x, y, width, height);
+        this.type = EntityType.ENEMY; this.stats = new VexianStats(); this.scene = null; this.visualYOffset = 143; this.markedForDeletion = false;
+        this.aiState = 'IDLE';
+        this.actionTimer = 1500; this.repositionTarget = null; this.dashTargetX = null; this.dashTimer = 0; this.phase = 1; this.clones = []; this.meleeAttackHit = false; this.isVanished = false; this.isMeleeAttacking = false; this.damageDisplayHp = this.stats.maxHp; this.enrageTimer = 0; this.barrageDuration = 0; this.dashParticles = []; this.isInvulnerable = false;
+
+        this.currentPattern = null;
+        this.patternIndex = 0;
+        this.arcaneLeapState = { active: false, count: 0, timer: 0 };
+        this.patterns = [
+            ['ARCANE_LEAP_TRIPLE', 'SHATTER_SHOT', 'DASH_AWAY_SHOOT', 'SIMPLE_SHOT', 'REPOSITION_SHOOT'],
+            ['REPOSITION_SHOOT', 'SIMPLE_SHOT', 'SHATTER_SHOT', 'DASH_AWAY_SHOOT', 'SIMPLE_SHOT'],
+            ['REPOSITION_SHOOT', 'SIMPLE_SHOT', 'DASH_AWAY_SHOOT', 'REPOSITION_SHOOT', 'SHATTER_SHOT'],
+            ['DASH_AGGRESSIVE_SHOOT', 'SIMPLE_SHOT', 'SHATTER_SHOT', 'DASH_AWAY_SHOOT', 'SIMPLE_SHOT'],
+            ['SIMPLE_SHOT', 'DASH_AGGRESSIVE_SHOOT', 'SHATTER_SHOT', 'TELEPORT_AWAY_SHOOT', 'SIMPLE_SHOT'],
+            ['REPOSITION_SHOOT', 'SHATTER_SHOT', 'SIMPLE_SHOT', 'ARCANE_LEAP_TRIPLE', 'DASH_AWAY_SHOOT']
+        ];
+
+
+        this.animations = {
+            [AnimationState.IDLE]: { spriteSheet: new Image(), src: 'img/vexian/Idle.png', maxFrame: 8, fps: 8, loop: true },
+            [AnimationState.WALK]: { spriteSheet: new Image(), src: 'img/vexian/walk.png', maxFrame: 8, fps: 10, loop: true },
+            [AnimationState.HURT]: { spriteSheet: new Image(), src: 'img/vexian/Take hit.png', maxFrame: 3, fps: 8, loop: false },
+            [AnimationState.DEATH]: { spriteSheet: new Image(), src: 'img/vexian/Death.png', maxFrame: 7, fps: 8, loop: false },
+            'ATTACK_1': { spriteSheet: new Image(), src: 'img/vexian/Attack1.png', maxFrame: 8, fps: 12, loop: false },
+            'ATTACK_2': { spriteSheet: new Image(), src: 'img/vexian/Attack2.png', maxFrame: 8, fps: 12, loop: false },
+            [AnimationState.JUMP]: { spriteSheet: new Image(), src: 'img/vexian/Jump.png', maxFrame: 2, fps: 5, loop: false },
+            'FALL': { spriteSheet: new Image(), src: 'img/vexian/Fall.png', maxFrame: 2, fps: 5, loop: true },
+            'DASH': { spriteSheet: new Image(), src: 'img/vexian/walk.png', maxFrame: 8, fps: 20, loop: true },
+         };
+        for (const key in this.animations) { this.animations[key].spriteSheet.src = this.animations[key].src; }
+        this.currentState = AnimationState.IDLE; this.frameX = 0; this.frameTimer = 0; this.lastLookDirection = -1;
+    }
+     setState(newState) { if (this.currentState !== newState) { this.currentState = newState; this.frameX = 0; this.frameTimer = 0; if (newState === 'ATTACK_1') { this.meleeAttackHit = false; } } }
+
+    findStrategicTarget(player) {
+        const playerPlatform = player.currentSurface;
+        const vexianPlatform = this.currentSurface;
+        const allPlatforms = this.scene.terrain.filter(p => p.type === 'thin');
+        const ground = this.scene.terrain.find(p => p.type === 'ground');
+
+        let targetOptions = [];
+
+        if (playerPlatform && playerPlatform.type === 'thin') {
+            const otherPlatforms = allPlatforms.filter(p => p.id !== playerPlatform.id);
+            if (otherPlatforms.length > 0) {
+                 const targetPlatform = otherPlatforms[Math.floor(Math.random() * otherPlatforms.length)];
+                 targetOptions.push({ platform: targetPlatform, reason: 'Opposite Platform' });
+            }
+        }
+
+        if (vexianPlatform?.id !== ground?.id && ground) {
+            targetOptions.push({ platform: ground, reason: 'Go To Ground' });
+        }
+
+        if (vexianPlatform?.id === ground?.id && allPlatforms.length > 0) {
+             const targetPlatform = allPlatforms[Math.floor(Math.random() * allPlatforms.length)];
+             targetOptions.push({ platform: targetPlatform, reason: 'Go To Platform' });
+        }
+
+        if (targetOptions.length === 0) {
+             const safeTarget = this.findSafestRepositionTarget(player);
+             if (safeTarget) return safeTarget;
+             const randomFallback = [...allPlatforms, ground].filter(Boolean);
+             if(randomFallback.length > 0) {
+                 const targetPlatform = randomFallback[Math.floor(Math.random() * randomFallback.length)];
+                 targetOptions.push({ platform: targetPlatform, reason: 'Fallback Random' });
+             }
+        }
+
+
+        if (targetOptions.length > 0) {
+            const chosenOption = targetOptions[Math.floor(Math.random() * targetOptions.length)];
+            const targetPlatform = chosenOption.platform;
+            const targetX = targetPlatform.x + targetPlatform.w / 2 - this.w / 2;
+            const targetY = targetPlatform.y - this.h;
+            return { x: targetX, y: targetY };
+        }
+
+        return { x: this.x, y: this.y };
+    }
+
+    findSafestRepositionTarget(player) {
+        const platforms = [...this.scene.terrain.filter(p => p.type === 'thin'), this.scene.terrain.find(p => p.type === 'ground')].filter(Boolean);
+        let bestTarget = null;
+        let maxDist = 0;
+
+        platforms.forEach(p => {
+            const targetX = p.x + p.w / 2 - this.w / 2;
+            const targetY = p.y - this.h;
+            const dist = Math.hypot(player.x - targetX, player.y - targetY);
+            if (dist > maxDist) {
+                maxDist = dist;
+                bestTarget = { x: targetX, y: targetY };
+            }
+        });
+        return bestTarget || {x: this.x, y: this.y};
+    }
+
+
+     chooseNextAction(player) {
+         if (this.currentPattern && this.patternIndex < this.currentPattern.length) {
+             const nextMove = this.currentPattern[this.patternIndex];
+             this.patternIndex++;
+             this.executeMove(nextMove, player);
+         } else {
+             this.currentPattern = this.patterns[Math.floor(Math.random() * this.patterns.length)];
+             this.patternIndex = 0;
+             if (this.currentPattern && this.currentPattern.length > 0) {
+                 const firstMove = this.currentPattern[this.patternIndex];
+                 this.patternIndex++;
+                 this.executeMove(firstMove, player);
+             } else {
+                 this.aiState = 'IDLE';
+                 this.actionTimer = 500;
+             }
+         }
+     }
+
+     executeMove(move, player) {
+         this.aiState = 'ACTION';
+         switch (move) {
+             case 'ARCANE_LEAP_TRIPLE':
+                 this.performArcaneLeapTriple(player);
+                 break;
+             case 'SHATTER_SHOT':
+                 this.performShatterShotPrep();
+                 break;
+             case 'DASH_AWAY_SHOOT':
+                 this.performDash(player, 'cross_platform', 'SIMPLE_SHOT');
+                 break;
+             case 'DASH_AGGRESSIVE_SHOOT':
+                 this.performDash(player, 'aggressive', 'SIMPLE_SHOT');
+                 break;
+             case 'TELEPORT_AWAY_SHOOT':
+                 this.performTeleport(player, false, true);
+                 break;
+             case 'SIMPLE_SHOT':
+                 this.performSimpleShot(player);
+                 break;
+             case 'REPOSITION_SHOOT':
+                 this.aiState = 'REPOSITIONING';
+                 this.setState(AnimationState.WALK);
+                 this.repositionTarget = this.findStrategicTarget(player);
+                 this.actionPostReposition = 'SIMPLE_SHOT';
+                 break;
+             default:
+                 this.aiState = 'IDLE';
+                 this.actionTimer = 500;
+         }
+     }
+
+     performArcaneLeapTriple(player) {
+         this.arcaneLeapState.active = true;
+         this.arcaneLeapState.count = 0;
+         this.arcaneLeapState.timer = 0;
+         this.performArcaneLeapStep(player);
+     }
+
+     performArcaneLeapStep(player) {
+         if (!this.arcaneLeapState.active || this.arcaneLeapState.count >= 3 || this.markedForDeletion) {
+             this.arcaneLeapState.active = false;
+             this.aiState = 'IDLE';
+             this.actionTimer = 800 + Math.random() * 400;
+             if (this.currentPattern && this.patternIndex < this.currentPattern.length) {
+                 this.chooseNextAction(player);
+             } else {
+                 this.currentPattern = null;
+                 this.patternIndex = 0;
+             }
+             return;
+         }
+
+         this.isVanished = true;
+         this.scene.game.audioManager.playSoundEffect('audio/teleport_out.wav', 0.5);
+         this.arcaneLeapState.timer = 350;
+
+         setTimeout(() => {
+             if (!this.arcaneLeapState.active || this.markedForDeletion) return;
+             this.scene.game.audioManager.playSoundEffect('audio/teleport_in.wav', 0.5);
+
+             let minDistance = 150;
+             let maxDistance = 250;
+
+             if (this.arcaneLeapState.count === 0 || this.arcaneLeapState.count === 2) {
+                 minDistance = 350;
+                 maxDistance = 500;
+             } else {
+                 minDistance = 150;
+                 maxDistance = 250;
+             }
+
+             let targetX = this.x;
+             let targetY = this.y;
+             let foundSpot = false;
+             let attempts = 0;
+
+             const ground = this.scene.terrain.find(p => p.type === 'ground');
+             const platforms = this.scene.terrain.filter(p => p.type === 'thin');
+             const allSurfaces = [...platforms, ground].filter(Boolean);
+
+             while (!foundSpot && attempts < 20) {
+                 attempts++;
+                 const angle = Math.random() * Math.PI * 2;
+                 const distance = minDistance + Math.random() * (maxDistance - minDistance);
+                 const potentialX = player.x + player.w / 2 + Math.cos(angle) * distance - this.w / 2;
+                 const potentialY = player.y + player.h / 2 + Math.sin(angle) * distance - this.h / 2;
+
+                 let bestSurface = null;
+                 let minDistToPotentialY = Infinity;
+
+                 for (const surface of allSurfaces) {
+                     const surfaceY = surface.y - this.h;
+                     const isWithinHorizontalBounds = potentialX + this.w > surface.x && potentialX < surface.x + surface.w;
+
+                     if (isWithinHorizontalBounds) {
+                         const distY = Math.abs(surfaceY - potentialY);
+                          if (distY < minDistToPotentialY && distY < 150) {
+                             minDistToPotentialY = distY;
+                             bestSurface = surface;
+                         }
+                     }
+                 }
+
+                 if (bestSurface) {
+                     targetX = Math.max(bestSurface.x, Math.min(potentialX, bestSurface.x + bestSurface.w - this.w));
+                     targetY = bestSurface.y - this.h;
+
+                     if (Math.hypot(targetX - player.x, targetY - player.y) >= minDistance - 20) {
+                         foundSpot = true;
+                     }
+                 }
+             }
+
+             if (!foundSpot) {
+                 const validSurfaces = allSurfaces.filter(s => s.w >= this.w);
+                 const randomSurface = validSurfaces[Math.floor(Math.random() * validSurfaces.length)];
+                 targetX = randomSurface.x + Math.random() * (randomSurface.w - this.w);
+                 targetY = randomSurface.y - this.h;
+             }
+
+
+             this.x = Math.max(0, Math.min(WIDTH - this.w, targetX));
+             this.y = targetY;
+             this.vy = 0;
+             this.onGround = true;
+             this.currentSurface = allSurfaces.find(s => this.y + this.h === s.y && this.x + this.w > s.x && this.x < s.x + s.w) || null;
+
+             this.isVanished = false;
+             this.lastLookDirection = Math.sign(player.x - this.x);
+
+             this.performSimpleShot(player, 1, true);
+
+             this.arcaneLeapState.count++;
+             this.arcaneLeapState.timer = 600;
+
+             if (this.arcaneLeapState.count >= 3) {
+                 this.arcaneLeapState.active = false;
+                 this.aiState = 'IDLE';
+                 this.actionTimer = 500;
+                 this.chooseNextAction(player);
+             }
+
+
+         }, 150);
+     }
+
+
+    performDash(player, type = 'cross_platform', postAction = null) {
+        this.aiState = 'DASHING';
+        this.setState('DASH');
+        this.dashTimer = this.stats.dashDuration;
+        this.actionPostDash = postAction;
+
+        let targetX;
+        const currentX = this.x + this.w / 2;
+
+        switch (type) {
+            case 'short':
+                const shortDashDistance = 250;
+                this.lastLookDirection = Math.sign((player.x + player.w / 2) - currentX) || 1;
+                targetX = this.x + this.lastLookDirection * shortDashDistance;
+                break;
+            case 'cross_platform':
+                targetX = (currentX < WIDTH / 2) ? WIDTH - this.w - 50 : 50;
+                this.lastLookDirection = Math.sign(targetX - this.x);
+                break;
+             case 'edge_then_ground':
+                 const currentPlatform = this.currentSurface;
+                 if (currentPlatform && currentPlatform.type !== 'ground') {
+                     this.lastLookDirection = Math.sign((player.x + player.w / 2) - currentX) || 1;
+                     targetX = this.lastLookDirection > 0 ? currentPlatform.x + currentPlatform.w - this.w : currentPlatform.x;
+                 } else {
+                     targetX = this.x + (Math.sign((player.x + player.w/2) - currentX) || 1) * 250;
+                 }
+                 break;
+             case 'aggressive':
+                 this.lastLookDirection = Math.sign((player.x + player.w / 2) - currentX) || 1;
+                 targetX = player.x - this.lastLookDirection * 100;
+                 break;
+            default:
+                targetX = (currentX < WIDTH / 2) ? WIDTH - this.w - 50 : 50;
+                this.lastLookDirection = Math.sign(targetX - this.x);
+                break;
+        }
+
+        this.dashTargetX = Math.max(0, Math.min(WIDTH - this.w, targetX));
+
+        if (this.phase >= 2) {
+            this.isInvulnerable = true;
+        }
+        this.scene.game.audioManager.playSoundEffect('audio/dash.wav', 0.6);
+    }
+
+     performShatterShotPrep() { this.aiState = 'PREPARING_SHATTER'; this.setState('ATTACK_2'); this.vx = 0; }
+
+     fireShatterShot(player) {
+        let launchAngle;
+        const launchedFromGround = this.onGround;
+
+        if(launchedFromGround) {
+            launchAngle = this.lastLookDirection === 1 ? -Math.PI / 4 : -3 * Math.PI / 4;
+        } else {
+            launchAngle = Math.atan2(player.y + player.h / 2 - (this.y + this.h / 2), player.x + player.w / 2 - (this.x + this.w / 2));
+        }
+
+        const shatterOrigin = new VexianShatterOriginProjectile(
+            this.x + this.w / 2,
+            this.y + this.h * 0.3,
+            this.scene,
+            this.stats.shatterFragmentDamage,
+            launchAngle,
+            launchedFromGround
+        );
+
+        this.scene.addEntity(shatterOrigin);
+        this.scene.game.audioManager.playSoundEffect('audio/vexian_attack.wav', 0.5);
+        this.aiState = 'IDLE';
+        this.actionTimer = 1000 + Math.random() * 500;
+
+        if (!this.arcaneLeapState.active) {
+            this.chooseNextAction(player);
+        }
+    }
+
+     performSimpleShot(player, count = 1, fromArcaneLeap = false) {
+        if (!fromArcaneLeap) {
+             this.aiState = 'ACTION';
+             this.setState('ATTACK_2');
+        } else {
+             this.setState('ATTACK_2');
+        }
+        this.vx = 0;
+
+        const fireFrame = 5;
+        let shotsFired = 0;
+        let animationFinished = false;
+
+        const checkFire = () => {
+             if (this.markedForDeletion || this.currentState !== 'ATTACK_2' || (this.aiState !== 'ACTION' && !fromArcaneLeap)) return;
+
+             if (this.frameX >= fireFrame && shotsFired < count) {
+                 const angle = Math.atan2(player.y + player.h / 2 - (this.y + this.h / 2), player.x + player.w / 2 - (this.x + this.w / 2));
+                 const bolt = new VexianProjectile(this.x + this.w / 2, this.y + this.h / 2, angle, this.stats.damage);
+                 bolt.scene = this.scene;
+                 this.scene.addEntity(bolt);
+                 this.scene.game.audioManager.playSoundEffect('audio/vexian_attack.wav', 0.5);
+                 shotsFired++;
+             }
+
+             const anim = this.animations[this.currentState];
+             if (anim && this.frameX >= anim.maxFrame -1) {
+                animationFinished = true;
+             }
+
+             if (animationFinished && shotsFired >= count) {
+                 if (!fromArcaneLeap) {
+                     this.aiState = 'IDLE';
+                     this.actionTimer = 800 + Math.random() * 400;
+                     this.setState(AnimationState.IDLE);
+                     this.chooseNextAction(player);
+                 } else {
+                      this.setState(AnimationState.IDLE);
+                 }
+                 return;
+             }
+             requestAnimationFrame(checkFire);
+        };
+        requestAnimationFrame(checkFire);
+     }
+
+     performTeleport(player, forceMelee = false, isProvocation = false) {
+         if (!isProvocation) this.aiState = 'ACTION';
+         else this.aiState = 'IDLE';
+        this.isVanished = true;
+        this.scene.game.audioManager.playSoundEffect('audio/teleport_out.wav', 0.6);
+        setTimeout(() => {
+             if (this.markedForDeletion) return;
+             this.scene.game.audioManager.playSoundEffect('audio/teleport_in.wav', 0.6);
+            const isCloseTeleport = !isProvocation && (forceMelee || Math.random() < 0.3);
+
+            if (isCloseTeleport && player.onGround) {
+                const side = Math.sign(player.vx) || player.lastMoveDir; this.x = player.x - (side * 80); this.y = player.y - (this.h - player.h); this.lastLookDirection = Math.sign(player.x - this.x); this.isMeleeAttacking = true; this.setState('ATTACK_1');
+            } else {
+                 let targetQuadrant = null;
+                 const allQuadrants = this.scene.terrain.flatMap(p => p.quadrants).filter(q => q.isSolid && q.type !== 'ground');
+                 const playerQuadrantId = player.currentSurface?.id;
+
+                 if (allQuadrants.length > 0) {
+                     const farQuadrants = allQuadrants.filter(q => q.id !== playerQuadrantId && (q.dangerValue || 0) < 50);
+                     if(farQuadrants.length > 0) {
+                          targetQuadrant = farQuadrants[Math.floor(Math.random() * farQuadrants.length)];
+                     } else {
+                          const safeQuadrants = allQuadrants.filter(q => (q.dangerValue || 0) < 50);
+                           if(safeQuadrants.length > 0) targetQuadrant = safeQuadrants[Math.floor(Math.random() * safeQuadrants.length)];
+                     }
+                 }
+
+                if (targetQuadrant) {
+                    this.x = targetQuadrant.x + targetQuadrant.w / 2 - this.w / 2;
+                    this.y = targetQuadrant.y - this.h;
+                } else {
+                    const ground = this.scene.terrain.find(p => p.type === 'ground');
+                    if (ground) { this.x = ground.x + ground.w / 2 - this.w / 2; this.y = ground.y - this.h; }
+                }
+
+                 if (!isProvocation) {
+                    this.performSimpleShot(player);
+                 } else {
+                      this.setState(AnimationState.IDLE);
+                      this.aiState = 'IDLE';
+                      this.actionTimer = 1200;
+                      this.chooseNextAction(player);
+                 }
+            }
+            this.isVanished = false;
+            if (!isProvocation && !this.isMeleeAttacking) {
+            }
+        }, 500);
+    }
+
+     performArcaneBarrage() {
+        this.aiState = 'ACTION'; this.isVanished = true; this.scene.game.audioManager.playSoundEffect('audio/teleport_out.wav', 0.6);
+        setTimeout(() => { if (this.markedForDeletion) return; this.scene.game.audioManager.playSoundEffect('audio/teleport_in.wav', 0.6); const centerPlatform = this.scene.terrain.find(p => p.id === 'platform_center'); if (centerPlatform) { this.x = centerPlatform.x + (centerPlatform.w / 2) - (this.w / 2); this.y = centerPlatform.y - this.h; } this.isVanished = false; this.aiState = 'ARCANE_BARRAGE'; this.barrageDuration = 3000; this.setState('ATTACK_2'); }, 500);
+     }
+     summonClones() {
+        const platforms = this.scene.terrain.filter(p => p.type === 'thin'); const spawnPoints = platforms.sort(() => 0.5 - Math.random()).slice(0, 2); spawnPoints.forEach(p => { const clone = new VexianClone(p.x + p.w / 2 - 45, p.y - this.h, this.scene); this.clones.push(clone); this.scene.addEntity(clone); }); this.aiState = 'IDLE'; this.actionTimer = 1000;
+        this.chooseNextAction(this.scene.player);
+     }
+
+     update(deltaTime, player, collidables) {
+        if (this.damageDisplayHp > this.stats.currentHp) { this.damageDisplayHp -= 100 * deltaTime; if (this.damageDisplayHp < this.stats.currentHp) this.damageDisplayHp = this.stats.currentHp; } else { this.damageDisplayHp = this.stats.currentHp; }
+        if (this.currentState === AnimationState.DEATH || this.markedForDeletion || this.isVanished) { this.updateAnimation(deltaTime); this.updateDashParticles(deltaTime); return; }
+        if (this.aiState === 'DASHING') { this.dashTimer -= deltaTime * 1000; }
+        let currentSpeed = this.stats.moveSpeed; if (this.enrageTimer > 0) { this.enrageTimer -= deltaTime * 1000; currentSpeed *= 2.5; }
+        this.vx = 0;
+
+         if (this.arcaneLeapState.active) {
+            this.arcaneLeapState.timer -= deltaTime * 1000;
+            if (this.arcaneLeapState.timer <=0 && !this.isVanished && this.currentState === AnimationState.IDLE) {
+                this.performArcaneLeapStep(player);
+            }
+         }
+
+        switch (this.aiState) {
+            case 'IDLE':
+                this.setState(AnimationState.IDLE);
+                this.actionTimer -= deltaTime * 1000;
+                if (player) { const distanceToPlayer = player.x - this.x; if (Math.abs(distanceToPlayer) > 10) this.lastLookDirection = Math.sign(distanceToPlayer); }
+                if (this.actionTimer <= 0 && !this.arcaneLeapState.active) {
+                    this.chooseNextAction(player);
+                }
+                break;
+            case 'REPOSITIONING':
+                if (!this.repositionTarget) this.repositionTarget = { x: this.x, y: this.y }; const dxRepo = this.repositionTarget.x - this.x;
+                if (Math.abs(dxRepo) < 10) {
+                     if (this.actionPostReposition) {
+                         const action = this.actionPostReposition;
+                         this.actionPostReposition = null;
+                         this.executeMove(action, player);
+                     } else {
+                        this.aiState = 'IDLE';
+                        this.actionTimer = 500 + Math.random() * 500;
+                        this.setState(AnimationState.IDLE);
+                        this.chooseNextAction(player);
+                     }
+                } else {
+                    this.vx = Math.sign(dxRepo) * currentSpeed; this.lastLookDirection = Math.sign(this.vx); this.setState(AnimationState.WALK);
+                }
+                break;
+            case 'DASHING':
+                this.vx = this.lastLookDirection * this.stats.dashSpeed; this.vy = 0;
+                if (Math.random() < 0.8) { this.dashParticles.push(new DashParticle(this.x + this.w / 2, this.y + this.h / 2, this.lastLookDirection)); }
+                const reachedTarget = (this.lastLookDirection > 0 && this.x >= this.dashTargetX) || (this.lastLookDirection < 0 && this.x <= this.dashTargetX);
+                if (reachedTarget || this.dashTimer <= 0) {
+                    this.vx = 0;
+                    this.aiState = 'IDLE';
+                    this.setState(AnimationState.IDLE);
+                    this.isInvulnerable = false;
+                    if (this.actionPostDash) {
+                        const action = this.actionPostDash;
+                        this.actionPostDash = null;
+                        this.executeMove(action, player);
+                    } else {
+                        this.actionTimer = 200;
+                        this.chooseNextAction(player);
+                    }
+                }
+                break;
+
+            case 'PREPARING_SHATTER':
+                 this.vx = 0;
+                 const fireFrameShatter = 5;
+                 if (this.currentState === 'ATTACK_2' && this.frameX === fireFrameShatter && this.aiState === 'PREPARING_SHATTER') {
+                     this.fireShatterShot(player);
+                 }
+                 break;
+            case 'ARCANE_BARRAGE':
+                this.vx = 0; this.barrageDuration -= deltaTime * 1000; if (Math.floor(this.barrageDuration / 250) !== Math.floor((this.barrageDuration + deltaTime * 1000) / 250)) { const angle = Math.atan2(player.y + player.h / 2 - (this.y + this.h / 2), player.x + player.w / 2 - (this.x + this.w / 2)); const bolt = new VexianProjectile(this.x + this.w / 2, this.y + this.h / 2, angle, this.stats.damage, VexianProjectileType.ARCANE_BARRAGE); bolt.scene = this.scene; this.scene.addEntity(bolt); this.scene.game.audioManager.playSoundEffect('audio/vexian_attack.wav', 0.4); }
+                 if (this.barrageDuration <= 0) {
+                    this.aiState = 'IDLE';
+                    this.actionTimer = 1000;
+                    this.chooseNextAction(player);
+                 }
+                 break;
+            case 'HURT': this.vx = 0; break; case 'ACTION': this.vx = 0; break; case 'DEAD': this.vx = 0; this.vy = 0; break;
+        }
+
+        if (this.aiState !== 'DEAD' && !this.arcaneLeapState.active) { const allQuadrants = this.scene.terrain.flatMap(p => p.quadrants); this.applyPhysics(deltaTime, allQuadrants); }
+        if (!this.onGround && !['ATTACK_1', 'ATTACK_2', 'DASH', 'HURT', 'DEAD'].includes(this.currentState) && !this.arcaneLeapState.active ) { if (this.vy < 0) this.setState(AnimationState.JUMP); else this.setState('FALL'); }
+        else if (this.onGround && (this.currentState === 'FALL' || this.currentState === AnimationState.JUMP) && !this.arcaneLeapState.active) { if (this.aiState === 'DASHING') {} else if (this.aiState === 'REPOSITIONING' && this.actionPostReposition) { const action = this.actionPostReposition; this.actionPostReposition = null; this.executeMove(action, player); } else { this.aiState = 'IDLE'; this.actionTimer = 500; this.setState(AnimationState.IDLE); if (!this.currentPattern || this.patternIndex >= this.currentPattern.length) this.chooseNextAction(player); } }
+        else if (this.vx === 0 && this.onGround && this.aiState === 'IDLE' && this.currentState !== AnimationState.IDLE && !this.arcaneLeapState.active) { this.setState(AnimationState.IDLE); }
+        else if (this.vx !== 0 && this.onGround && this.aiState === 'REPOSITIONING' && this.currentState !== AnimationState.WALK) { this.setState(AnimationState.WALK); }
+        else if (this.aiState === 'DASHING' && this.currentState !== 'DASH') { this.setState('DASH'); }
+
+        this.updateAnimation(deltaTime); this.updateDashParticles(deltaTime);
+        const anim = this.animations[this.currentState]; if (anim && !anim.loop && this.frameX >= anim.maxFrame - 1) {
+            if (this.currentState === AnimationState.HURT) { this.setState(AnimationState.IDLE); this.aiState = 'IDLE'; this.actionTimer = 300; this.chooseNextAction(player); }
+            else if (['ATTACK_1', 'ATTACK_2'].includes(this.currentState) && !['PREPARING_SHATTER', 'ACTION'].includes(this.aiState) && !this.arcaneLeapState.active) { this.setState(AnimationState.IDLE); this.aiState = 'IDLE'; this.actionTimer = 800 + Math.random() * 400; this.isMeleeAttacking = false; this.chooseNextAction(player); }
+            else if (this.currentState === AnimationState.DEATH) { this.markedForDeletion = true; }
+        }
+        if (this.currentState === 'ATTACK_1' && this.isMeleeAttacking) { if (!this.meleeAttackHit && this.frameX >= 4 && this.frameX <= 6) { const hitboxWidth = 80, hitboxHeight = 110; const hitboxX = this.lastLookDirection > 0 ? this.x + this.w - 20 : this.x - hitboxWidth + 20; const hitboxY = this.y; if (player.x < hitboxX + hitboxWidth && player.x + player.w > hitboxX && player.y < hitboxY + hitboxHeight && player.y + player.h > hitboxY && !player.isInvulnerable) { let damageToDeal = 0; if (this.phase >= 2) damageToDeal = this.stats.meleeDamage; player.takeDamage(damageToDeal, false, this); player.applyKnockback(this.lastLookDirection * 500, -300); this.meleeAttackHit = true; } } }
+        this.clones = this.clones.filter(c => !c.markedForDeletion);
+     }
+     checkHorizontalCollisions(collidables) {
+        let collided = false; for (const platform of collidables) { if (!platform.isSolid || platform.type === 'thin') continue; if (this.x < platform.x + platform.w && this.x + this.w > platform.x && this.y < platform.y + platform.h && this.y + this.h > platform.y) { if (this.vx > 0) { this.x = platform.x - this.w - 1; } else if (this.vx < 0) { this.x = platform.x + platform.w + 1; }
+        if (this.aiState === 'DASHING') { this.vx = 0; this.aiState = 'IDLE'; this.setState(AnimationState.IDLE); this.isInvulnerable = false; if (this.actionPostDash) { const action = this.actionPostDash; this.actionPostDash = null; this.executeMove(action, this.scene.player); } else { this.actionTimer = 200; this.chooseNextAction(this.scene.player); } } else { this.vx = 0; } collided = true; break; } } return collided;
+    }
+     takeDamage(amount) {
+         if (this.currentState === AnimationState.DEATH || this.isVanished || this.isInvulnerable) return 0; this.stats.currentHp -= amount; this.setState(AnimationState.HURT); this.aiState = 'HURT'; this.vx = 0; this.arcaneLeapState.active = false; this.isMeleeAttacking = false; this.actionPostDash = null; this.actionPostReposition = null; this.currentPattern = null; this.patternIndex = 0; const healthPercent = this.stats.currentHp / this.stats.maxHp; if (this.phase === 1 && healthPercent <= 0.7) { this.phase = 2; this.enrageTimer = 3000; this.scene.startPlatformInstability(); this.scene.game.audioManager.playSoundEffect('audio/vexian_phase_change.wav', 0.5); } if (this.phase === 2 && healthPercent <= 0.3) { this.phase = 3; this.enrageTimer = 5000; this.scene.stopPlatformInstability(); this.summonClones(); this.scene.game.audioManager.playSoundEffect('audio/vexian_phase_change.wav', 0.5); } if (this.stats.currentHp <= 0) { this.aiState = 'DEAD'; this.setState(AnimationState.DEATH); this.vx = 0; this.vy = 0; this.clones.forEach(c => c.markedForDeletion = true); this.scene.game.audioManager.playSoundEffect('audio/vexian_death.wav', 0.6); if (this.scene.isPlatformInstabilityActive) { this.scene.stopPlatformInstability(); } } else { this.scene.game.audioManager.playSoundEffect('audio/vexian_hurt.wav', 0.4); } return amount;
+     }
+     updateAnimation(deltaTime) {
+        const anim = this.animations[this.currentState]; if (!anim) return; this.frameTimer += deltaTime * 1000; if (this.frameTimer > 1000 / anim.fps) { this.frameTimer = 0; if (this.frameX < anim.maxFrame - 1) { this.frameX++; } else if (anim.loop) { this.frameX = 0; } else if (this.currentState === AnimationState.DEATH) { } else if (this.currentState === AnimationState.HURT) { } }
+     }
+     updateDashParticles(deltaTime) {
+        for (let i = this.dashParticles.length - 1; i >= 0; i--) { this.dashParticles[i].update(deltaTime); if (this.dashParticles[i].life <= 0) { this.dashParticles.splice(i, 1); } }
+     }
+     draw(ctx) {
+         ctx.save(); ctx.globalCompositeOperation = 'lighter'; this.dashParticles.forEach(p => p.draw(ctx)); ctx.restore(); if (this.isVanished) return; const anim = this.animations[this.currentState]; if (!anim || !anim.spriteSheet.complete || anim.spriteSheet.naturalWidth === 0) return; ctx.save(); const frameW = anim.spriteSheet.width / anim.maxFrame; const frameH = anim.spriteSheet.height; const drawScale = 1.5; const drawW = frameW * drawScale; const drawH = frameH * drawScale; const drawX = this.x - (drawW - this.w) / 2; const drawY = this.y - (drawH - this.h) + this.visualYOffset; if (this.enrageTimer > 0 || this.aiState === 'ARCANE_BARRAGE' || this.aiState === 'PREPARING_SHATTER' || this.aiState === 'DASHING') { ctx.filter = 'saturate(2) brightness(1.5)'; ctx.shadowColor = '#8b0000'; ctx.shadowBlur = 20; } if (this.lastLookDirection === -1) { ctx.scale(-1, 1); ctx.drawImage(anim.spriteSheet, this.frameX * frameW, 0, frameW, frameH, -drawX - drawW, drawY, drawW, drawH); } else { ctx.drawImage(anim.spriteSheet, this.frameX * frameW, 0, frameW, frameH, drawX, drawY, drawW, drawH); } ctx.restore();
+    }
+}
